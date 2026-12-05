@@ -156,6 +156,7 @@ Create `server/.env` from `server/.env.example`. Do not commit real credentials 
 | `EMBEDDING_MODEL` | Ollama embedding model | `nomic-embed-text` |
 | `RAG_MIN_SCORE` | Minimum retrieval score threshold | `0.05` |
 | `EMBEDDING_TIMEOUT_MS` | Embedding request timeout | `60000` |
+| `RERANKER_MODEL_DIR` | Directory containing local Transformers.js reranker model files | server/models |
 
 ## Install, run, test
 
@@ -167,12 +168,14 @@ npm install
 Copy `.env.example` to `.env`, configure the values if needed, ensure Ollama is running with the required models, and start the development server:
 
 ```bash
+npm run setup:reranker
 npm run dev
 ```
 
 Available scripts:
 
 ```bash
+npm run setup:reranker  # Download Xenova/ms-marco-MiniLM-L-6-v2 into server/models/
 npm run build       # Compile TypeScript to dist/
 npm test            # Run test/*.test.ts using Node's test runner via tsx
 npm start            # Run compiled dist/index.js

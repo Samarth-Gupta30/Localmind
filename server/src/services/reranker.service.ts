@@ -1,5 +1,8 @@
 import type { SearchResult } from './vectorStore.service';
 import { logger } from '../utils/logger';
+import fs from 'fs';
+import path from 'path';
+import { env as appEnv } from '../config/env';
 
 const CTX = 'Reranker';
 const MODEL_NAME = 'Xenova/ms-marco-MiniLM-L-6-v2';
@@ -10,6 +13,30 @@ const MAX_QUERY_CHARS = 1000; // cheap guard so a huge query cannot eat the whol
 export interface RerankerRuntime {
   tokenizer: any;
   model: any;
+}
+
+export const RERANKER_MODEL_NAME = 'Xenova/ms-marco-MiniLM-L-6-v2';
+
+export function resolveRerankerModelDir(overrideDir?: string): string {
+  const custom = overrideDir?.trim() || appEnv.rerankerModelDir;
+  if (custom) {
+    return path.resolve(custom);
+  }
+
+  // Check server/models relative to both compiled dist/ and source src/
+  const candidates = [
+    path.resolve(process.cwd(), 'models'),
+    path.resolve(__dirname, '..', '..', 'models'),
+  ];
+
+  for (const dir of candidates) {
+    if (fs.existsSync(path.join(dir, ...RERANKER_MODEL_NAME.split('/')))) {
+      return dir;
+    }
+  }
+
+  // Default location (server/models when running from server/)
+  return candidates[0];
 }
 
 /**
@@ -41,13 +68,18 @@ export function extractScores(output: any, expectedCount: number): number[] {
 
 export async function defaultLoader(): Promise<RerankerRuntime> {
   const { env, AutoTokenizer, AutoModelForSequenceClassification } = await import('@xenova/transformers');
+  const modelDir = resolveRerankerModelDir();
+
   // Strictly disable remote Hugging Face downloads to guarantee offline-first operation.
   env.allowLocalModels = true;
   env.allowRemoteModels = false;
+  env.useFSCache = true;
+  env.localModelPath = modelDir;
+  env.cacheDir = modelDir;
 
-  const tokenizer = await AutoTokenizer.from_pretrained(MODEL_NAME);
-  const model = await AutoModelForSequenceClassification.from_pretrained(MODEL_NAME, {
-    quantized: true, // 8-bit quantization for fast CPU execution
+  const tokenizer = await AutoTokenizer.from_pretrained(RERANKER_MODEL_NAME);
+  const model = await AutoModelForSequenceClassification.from_pretrained(RERANKER_MODEL_NAME, {
+    quantized: true,
   });
   return { tokenizer, model };
 }
@@ -80,12 +112,17 @@ export class RerankerService {
   }
 
   public async prewarm(): Promise<void> {
-    try {
-      await this.getRuntime();
-    } catch (err) {
-      logger.warn(CTX, 'Pre-warm failed (offline model unavailable), will fall back or retry on demand:', err);
-    }
+  try {
+    await this.getRuntime();
+  } catch (err) {
+    const modelDir = resolveRerankerModelDir();
+    logger.warn(
+      CTX,
+      `Pre-warm failed (offline model unavailable in "${modelDir}"). Run "npm run setup:reranker" while online to cache it; falling back to RRF ranking:`,
+      err
+    );
   }
+}
 
   /**
    * Re-ranks candidates with a cross-encoder. Ordering uses the raw uncalibrated

@@ -111,12 +111,19 @@ npm install
 
 Copy `server/.env.example` to `server/.env` and configure the values for your machine.
 
+Download and cache the local reranker model once (while online) into server/models/:
+
+```bash
+npm run setup:reranker
+```
+
 The backend defaults to:
 
 - Port: `5000`
 - Ollama URL: `http://127.0.0.1:11434`
 - Chat model: `qwen2.5:1.5b`
 - Embedding model: `nomic-embed-text`
+
 
 Start the backend:
 

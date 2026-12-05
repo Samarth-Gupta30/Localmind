@@ -1,5 +1,6 @@
 import { logger } from '../utils/logger';
 
+
 function parsePositiveInt(raw: string | undefined, fallback: number): number {
   if (raw === undefined || raw.trim() === '') return fallback;
   const n = Number(raw);
@@ -53,7 +54,6 @@ export function validateEnvConfig(source: NodeJS.ProcessEnv = process.env): stri
   }
   return warnings;
 }
-
 export const env = {
   nodeEnv: process.env.NODE_ENV || 'development',
   isProduction: process.env.NODE_ENV === 'production',
@@ -70,4 +70,5 @@ export const env = {
   embeddingModel: process.env.EMBEDDING_MODEL || 'nomic-embed-text',
   embeddingTimeoutMs: parsePositiveInt(process.env.EMBEDDING_TIMEOUT_MS, 60_000),
   ragMinScore: parseNonNegativeNumber(process.env.RAG_MIN_SCORE, 0.05),
+  rerankerModelDir: process.env.RERANKER_MODEL_DIR?.trim() || '',
 } as const;

@@ -4,7 +4,7 @@ import os from 'node:os';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { resolveOfflineTrainedDataDir } from '../src/services/chunking.service';
-import { RerankerService, extractScores } from '../src/services/reranker.service';
+import { RerankerService, extractScores,resolveRerankerModelDir  } from '../src/services/reranker.service';
 
 const chunk = (text: string, score = 0.1): any => ({ chunk: { text }, score });
 const tensor = (data: number[], dims: number[]) => ({ logits: { data: Float32Array.from(data), dims } });
@@ -96,3 +96,17 @@ test('resolveOfflineTrainedDataDir finds eng.traineddata when present in cwd', (
   }
 });
 
+test('resolveRerankerModelDir respects explicit override and detects cwd/models', () => {
+  const custom = path.join(os.tmpdir(), 'custom-reranker');
+  assert.equal(resolveRerankerModelDir(custom), path.resolve(custom));
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'lm-rerank-'));
+  const origCwd = process.cwd();
+  try {
+    fs.mkdirSync(path.join(tmp, 'models', 'Xenova', 'ms-marco-MiniLM-L-6-v2'), { recursive: true });
+    process.chdir(tmp);
+    assert.equal(resolveRerankerModelDir(), path.join(tmp, 'models'));
+  } finally {
+    process.chdir(origCwd);
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
