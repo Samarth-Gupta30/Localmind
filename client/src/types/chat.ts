@@ -39,6 +39,16 @@ export interface UploadedFile {
   uploadedAt: string;
 }
 
+export type GroundingStatus = 'grounded' | 'low_confidence' | 'abstained';
+
+export interface GroundingReport {
+  status: GroundingStatus;
+  score: number;
+  ungroundedNumbers: string[];
+  matchedTerms: number;
+  totalTerms: number;
+}
+
 export interface Message {
   id: string;
   role: 'user' | 'assistant' | 'system';
@@ -46,6 +56,7 @@ export interface Message {
   timestamp: string;
   metrics?: TelemetryMetrics;
   citations?: Citation[];
+  grounding?: GroundingReport;
   toolCall?: {
     toolName: string;
     args: Record<string, unknown>;

@@ -20,6 +20,7 @@ import {
 } from '../utils/sse';
 import { handleControllerError, getErrorMessage } from '../utils/errorHandler';
 import { logger } from '../utils/logger';
+import { detectFabricatedToolClaim } from '../utils/guardrails';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -402,11 +403,12 @@ export async function streamAgentChat(req: Request, res: Response): Promise<void
 
     // 4. Normal chat flow (no tool needed)
     const agentSystemPrompt = buildSystemPrompt(
-      `You are LocalMind, a helpful privacy-focused offline AI assistant.\n\nAvailable tools:\n${JSON.stringify(
-        ToolService.AVAILABLE_TOOLS,
-        null,
-        2
-      )}`,
+      `You are LocalMind, a helpful privacy-focused offline AI assistant.
+
+HARNESS RULES:
+1. No local tools were executed for this turn.
+2. Never claim you checked system specs, read directories, ran local commands, or fetched live system time.
+3. Never output raw tool-call JSON. If the user needs a local tool action, ask them to request it explicitly.`,
       model
     );
 
@@ -418,6 +420,7 @@ export async function streamAgentChat(req: Request, res: Response): Promise<void
     ];
 
     const maxContextTurns = preferenceStore.get('maxContextTurns');
+    let fallbackOutput = '';
 
     await ollamaService.streamChat(
       applySlidingWindow(messagesPayload, {
@@ -425,9 +428,23 @@ export async function streamAgentChat(req: Request, res: Response): Promise<void
         maxTokens: 1800,
       }),
       {
-        onToken: (token) => writeSSEEvent(res, { type: 'token', token }, abortController.signal),
+        onToken: (token) => {
+          fallbackOutput += token;
+          writeSSEEvent(res, { type: 'token', token }, abortController.signal);
+        },
         onDone: (metrics) => {
           if (abortController.signal.aborted) return;
+          if (detectFabricatedToolClaim(fallbackOutput)) {
+            logger.warn('AgentHarness', 'Fallback response emitted raw tool JSON without approval.');
+            writeSSEEvent(
+              res,
+              {
+                type: 'token',
+                token: '\n\n_[Harness notice: No local tool was executed for this message.]_',
+              },
+              abortController.signal
+            );
+          }
           writeSSEEvent(res, { type: 'done', metrics }, abortController.signal);
           if (!res.writableEnded) res.end();
         },

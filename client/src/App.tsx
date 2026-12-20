@@ -11,7 +11,8 @@ import {
   Quote,
   Loader2,
   Wrench,
-  ShieldCheck
+  ShieldCheck,
+  AlertTriangle
 } from 'lucide-react';
 import { useSSEStream } from './hooks/useSSEStream';
 import { TelemetryHUD } from './components/TelemetryHUD';
@@ -196,6 +197,24 @@ useEffect(() => {
     clearChat();
     setInput('');
   };
+
+  const handleSelectModel = async (model: 'qwen2.5:1.5b' | 'qwen2.5:3b') => {
+  // Update sidebar + settings state together
+  setSelectedModel(model);
+  setPreferences((prev) => ({ ...prev, defaultModel: model }));
+  setSavedPreferences((prev) => (prev ? { ...prev, defaultModel: model } : prev));
+
+  // Persist so a page refresh keeps the same model
+  try {
+    await fetch(`${API_BASE}/api/preferences`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ defaultModel: model }),
+    });
+  } catch (error) {
+    console.error('[Preferences] Failed to save model:', error);
+  }
+};
 
 const handleSavePreferences = async () => {
   setIsSavingPreferences(true);
@@ -473,7 +492,7 @@ const handleApproveTool = async () => {
         currentSessionId={currentSessionId}
         isOpen={isSidebarOpen}
         selectedModel={selectedModel}
-        onSelectModel={setSelectedModel}
+        onSelectModel={handleSelectModel}
         onToggle={() => setIsSidebarOpen(!isSidebarOpen)}
         onSelectSession={handleSelectSession}
         onNewSession={handleNewSession}
@@ -687,6 +706,44 @@ const handleApproveTool = async () => {
 
                     {isStreaming && msg.role === 'assistant' && msg.id === messages[messages.length - 1].id && (
                       <span className="inline-block w-1.5 h-4 ml-1 bg-indigo-400 animate-pulse align-middle shadow-[0_0_8px_#6366f1]" />
+                    )}
+
+                    {msg.grounding && (
+                      <div className="mt-3 flex flex-wrap items-center gap-2">
+                        {msg.grounding.status === 'grounded' && (
+                          <span
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-[11px] font-medium"
+                            title={`Term overlap: ${Math.round(msg.grounding.score * 100)}% (${msg.grounding.matchedTerms}/${msg.grounding.totalTerms})`}
+                          >
+                            <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+                            Grounded ({Math.round(msg.grounding.score * 100)}%)
+                          </span>
+                        )}
+                        {msg.grounding.status === 'low_confidence' && (
+                          <span
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-300 text-[11px] font-medium"
+                            title={
+                              msg.grounding.ungroundedNumbers.length > 0
+                                ? `Unverified numbers: ${msg.grounding.ungroundedNumbers.join(', ')}`
+                                : `Low excerpt overlap (${Math.round(msg.grounding.score * 100)}%)`
+                            }
+                          >
+                            <AlertTriangle className="w-3.5 h-3.5 text-amber-400" />
+                            Low Confidence — Verify Sources
+                            {msg.grounding.ungroundedNumbers.length > 0 && (
+                              <span className="font-mono text-[10px] text-amber-200/80">
+                                ({msg.grounding.ungroundedNumbers.slice(0, 3).join(', ')})
+                              </span>
+                            )}
+                          </span>
+                        )}
+                        {msg.grounding.status === 'abstained' && (
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-500/10 border border-slate-500/30 text-slate-300 text-[11px] font-medium">
+                            <ShieldCheck className="w-3.5 h-3.5 text-slate-400" />
+                            Abstained (No Supporting Evidence)
+                          </span>
+                        )}
+                      </div>
                     )}
 
                     {msg.citations && msg.citations.length > 0 && (

@@ -108,21 +108,32 @@ function getResponseStyleModifier(
 ): string {
   const styles = {
     concise: `RESPONSE STYLE: CONCISE
-- Answer directly in 1-3 sentences or a few compact bullets.
-- Include only essential details; omit background and repetition.`,
+- Answer in 1-2 short sentences (about 40 words maximum).
+- Give only the direct answer. No background, no examples, no lists, no headings.`,
 
     balanced: `RESPONSE STYLE: BALANCED
-- Give a clear explanation with the key supporting details.
-- Add brief context or an example when useful, without overexplaining.`,
+- Answer in one or two short paragraphs (about 100-150 words).
+- Give the key points plus brief context. Add one short example only if it helps.`,
 
     detailed: `RESPONSE STYLE: DETAILED
-- Explain the relevant concepts thoroughly and include useful context, examples,
-  implications, and steps where appropriate.
-- Use headings or bullets to make longer answers easy to follow.`,
+- Write a thorough answer of about 300-450 words.
+- Cover background, the main explanation, examples, and implications or next steps.
+- Use headings or bullet points to organise the answer.`,
   };
 
   return styles[style] ?? styles.balanced;
 }
+
+function getStyleReminder(style: 'concise' | 'balanced' | 'detailed'): string {
+  const reminders = {
+    concise: 'Reply in 1-2 short sentences only (max 40 words).',
+    balanced: 'Reply in one or two short paragraphs (about 100-150 words).',
+    detailed:
+      'Reply with a thorough, well-structured answer (about 300-450 words) with examples.',
+  };
+  return reminders[style] ?? reminders.balanced;
+}
+
 
 export class OllamaService {
   private baseUrl: string;
@@ -245,11 +256,11 @@ export class OllamaService {
           ...messages,
         ];
 
-    const responseStyle = this.preferenceStore.get('responseStyle');
+      const responseStyle = this.preferenceStore.get('responseStyle') ?? 'balanced';
     const styleModifier = getResponseStyleModifier(responseStyle);
     const numPredict = {
-      concise: 200,
-      balanced: 512,
+      concise: 120,
+      balanced: 350,
       detailed: 1024,
     }[responseStyle];
 
@@ -267,6 +278,15 @@ ${styleModifier}
 
 Do not let generic model-mode instructions override this style. Preserve document
 grounding, tool protocols, factual accuracy, and explicit task-specific constraints.`,
+      };
+    }
+
+        // Repeat the length rule right after the user's question (small models follow the latest text best)
+    const lastUserIndex = finalMessages.map((m) => m.role).lastIndexOf('user');
+    if (lastUserIndex !== -1) {
+      finalMessages[lastUserIndex] = {
+        ...finalMessages[lastUserIndex],
+        content: `${finalMessages[lastUserIndex].content}\n\n(${getStyleReminder(responseStyle)})`,
       };
     }
 

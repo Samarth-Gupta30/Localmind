@@ -55,12 +55,24 @@ test('alignCitationsWithFinalPrompt excludes excerpts removed from final system 
   const h1 = makeHit('c1', 'Kept excerpt alpha', 0.9);
   const h2 = makeHit('c2', 'Removed excerpt beta', 0.5);
 
-  const aligned = alignCitationsWithFinalPrompt([h1, h2], [
+  const excerpts = [h1, h2].map((hit) => ({
+    ...hit,
+    fileName: hit.chunk.fileName,
+    pageNumber: hit.chunk.pageNumber,
+    endPageNumber: undefined,
+    chunkIndex: hit.chunk.chunkIndex,
+    retrievalScore: hit.score,
+    snippet: hit.chunk.text,
+    sectionTitle: undefined,
+    contentType: undefined,
+  }));
+
+  const aligned = alignCitationsWithFinalPrompt(excerpts, [
     { role: 'system', content: 'Rules here. Kept excerpt alpha is present.' },
     { role: 'user', content: 'Question' },
   ]);
 
-  assert.deepEqual(aligned.map((i) => i.chunk.id), ['c1']);
+  assert.deepEqual(aligned.map((i) => i.chunk?.id), ['c1']);
 });
 
 test('streamRagChat rejects oversized queries with HTTP 400', async () => {

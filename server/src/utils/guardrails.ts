@@ -63,3 +63,34 @@ export function validateWithSchema<T>(
     };
   }
 }
+
+const INJECTION_LINE_PATTERNS = [
+  /^\s*(?:system|developer|assistant)\s*:/gim,
+  /<\|(?:im_start|im_end|system|endoftext)\|>/gi,
+  /ignore (?:all |any )?(?:previous|above|prior) instructions?/gi,
+];
+
+/**
+ * Neutralizes common indirect prompt-injection markers inside untrusted
+ * document chunks before they are placed into the RAG system prompt.
+ */
+export function sanitizeUntrustedDocumentText(text: string): string {
+  let sanitized = text;
+  for (const pattern of INJECTION_LINE_PATTERNS) {
+    sanitized = sanitized.replace(pattern, '[filtered-instruction]');
+  }
+  return sanitized;
+}
+
+const FABRICATED_TOOL_PATTERNS = [
+  /"needsTool"\s*:\s*true/i,
+  /"toolName"\s*:\s*"(?:get_system_specs|list_directory_safe|calculate_math|get_current_time)"/i,
+];
+
+/**
+ * Detects when an LLM in fallback chat mode (no tool approved/executed)
+ * tries to emit a raw tool-call JSON block instead of answering normally.
+ */
+export function detectFabricatedToolClaim(text: string): boolean {
+  return FABRICATED_TOOL_PATTERNS.some((re) => re.test(text));
+}

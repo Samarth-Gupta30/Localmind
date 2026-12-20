@@ -1,5 +1,5 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
-import type { Message, TelemetryMetrics, ConversationMode } from '../types/chat';
+import type { Message, TelemetryMetrics, ConversationMode, GroundingReport } from '../types/chat';
 import { API_BASE } from '../config';
 import { createSSEParser } from '../utils/sseParser';
 
@@ -164,6 +164,7 @@ export function useSSEStream() {
                         ...msg,
                         metrics: data.metrics as TelemetryMetrics,
                         citations: (data.citations as Message['citations']) || [],
+                        grounding: data.grounding as GroundingReport | undefined,
                       }
                     : msg
                 )

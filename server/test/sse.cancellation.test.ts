@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { OllamaService } from '../src/services/ollama.service';
-import { createSSEParser } from '../../client/src/utils/sseParser';
 
 test('cancellation during model loading (fetch) does not emit onDone or onError', async () => {
   const service = new OllamaService();
@@ -76,7 +77,21 @@ test('cancellation during generation prevents onDone even if done chunk arrives'
   }
 });
 
-test('createSSEParser handles malformed, incomplete, CRLF, and multi-event streams', () => {
+test('createSSEParser handles malformed, incomplete, CRLF, and multi-event streams', async () => {
+  const dynamicImport = new Function('specifier', 'return import(specifier)') as (
+    specifier: string,
+  ) => Promise<{
+    createSSEParser: (options: {
+      onEvent: (event: Record<string, unknown>) => void;
+      onParseError: (raw: string) => void;
+    }) => {
+      feed: (chunk: string) => void;
+      flush: () => void;
+    };
+  }>;
+  const { createSSEParser } = await dynamicImport(
+    pathToFileURL(resolve(__dirname, '../../client/src/utils/sseParser.ts')).href,
+  );
   const events: Array<Record<string, unknown>> = [];
   const parseErrors: string[] = [];
 
