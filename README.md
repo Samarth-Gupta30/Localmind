@@ -9,6 +9,8 @@ LocalMind combines local Ollama inference with a document retrieval pipeline and
 - **Hybrid RAG retrieval:** Combines BM25 keyword search and LanceDB vector search using Reciprocal Rank Fusion (RRF), followed by local cross-encoder reranking.
 - **Document ingestion with OCR fallback:** Extracts PDF, TXT, and Markdown content, creates structured chunks, and uses local Tesseract OCR when PDF text extraction indicates scanned or mixed pages.
 - **Citation-grounded responses:** Builds citations from the excerpts included in the final model context rather than retrieval candidates that were subsequently discarded.
+- **Deterministic RAG grounding & confidence gating:** Applies a pre-generation reranker score gate to abstain early on weak matches, and runs a post-generation verifier (numeric/percentage matching and term overlap against retrieved excerpts) to display a **Grounded**, **Low Confidence**, or **Abstained** status badge in the UI.
+- **Agent harness & prompt-injection safeguards:** Strips tool definitions from no-tool fallback prompts to prevent fabricated tool claims, flags raw tool-call JSON in fallback output, and sanitizes/isolates retrieved document chunks inside `<untrusted_document_excerpts>` tags.
 - **Human-approved agent tools:** Routes requests to a fixed tool whitelist and requires explicit user approval before execution.
 - **Session-bound, single-use approvals:** Validates UUID approval tokens against the issuing browser session and a five-minute expiry. Tool arguments are retained server-side.
 - **Filesystem safeguards:** Checks path traversal, canonical paths, and symbolic links for the directory-listing tool.
@@ -172,9 +174,10 @@ npm run lint
 ```bash
 npm run build
 npm test
+npm run eval:harness
 ```
 
-The server test command runs the Node test-runner suites in `server/test`. These commands are provided as verification steps; successful execution on every machine is not implied.
+The server test command runs the Node test-runner suites in `server/test`, and `eval:harness` runs the offline 15-case harness evaluation covering grounding, abstention, prompt-injection sanitization, and schema validation. These commands are provided as verification steps; successful execution on every machine is not implied.
 
 ## Project Documentation
 
@@ -191,7 +194,7 @@ The server test command runs the Node test-runner suites in `server/test`. These
 - Offline operation depends on having Ollama models, reranker assets, npm dependencies, and OCR data available locally. Initial setup and model acquisition may require internet access.
 - Agent approvals are held in process memory. Pending approvals do not survive a backend restart and are not shared across multiple backend instances.
 - Filesystem checks are application-level safeguards, not an operating-system sandbox.
-- Retrieval and reranking scores are ranking signals, not calibrated answer-confidence values.
+- Retrieval and reranking scores are ranking signals, not calibrated answer-confidence values; post-generation grounding checks use deterministic numeric and lexical overlap against retrieved excerpts rather than a secondary LLM judge.
 
 ## License
 
